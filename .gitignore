@@ -1,0 +1,36 @@
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Local configurations / secrets
+.env
+.env.local
+.env.*.local
+
+# Virtual environments
+.venv/
+venv/
+env/
+ENV/
+
+# Python caching
+.pytest_cache/
+.mypy_cache/
+
+# Application generated logs / data
+backend/audit_logs.txt
+
+# Node / Frontend dependencies
+frontend/node_modules/
+frontend/dist/
+frontend/.next/
+frontend/out/
+frontend/build/
+
+# OS / IDE files
+.DS_Store
+.idea/
+.vscode/
+*.swp
+*.swo
