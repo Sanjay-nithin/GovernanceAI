@@ -5,10 +5,9 @@ from contextlib import contextmanager
 
 logger = logging.getLogger("governance_db")
 
-# Parse Supabase Postgres connection parameters
-SUPABASE_URL = os.environ.get("SUPABASE_URL", "")
-POSTGRESQL_PASSWORD = os.environ.get("POSTGRESQL_PASSWORD", "")
+from config import DATABASE_URL, SUPABASE_URL, POSTGRESQL_PASSWORD
 
+# Parse Supabase Postgres connection parameters
 # Extract project reference host name from Supabase URL
 # e.g., "https://ejvsudyjcwryluqujwvn.supabase.co" -> "db.ejvsudyjcwryluqujwvn.supabase.co"
 project_ref = ""
@@ -23,13 +22,16 @@ DB_NAME = "postgres"
 
 @contextmanager
 def get_db_connection():
-    conn = psycopg2.connect(
-        host=DB_HOST,
-        port=DB_PORT,
-        user=DB_USER,
-        password=DB_PASSWORD,
-        database=DB_NAME
-    )
+    if DATABASE_URL:
+        conn = psycopg2.connect(DATABASE_URL)
+    else:
+        conn = psycopg2.connect(
+            host=DB_HOST,
+            port=DB_PORT,
+            user=DB_USER,
+            password=DB_PASSWORD,
+            database=DB_NAME
+        )
     try:
         yield conn
     finally:

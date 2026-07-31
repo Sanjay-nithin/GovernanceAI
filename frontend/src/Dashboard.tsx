@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { ShieldAlert, Activity, Terminal, Key, RefreshCw, Search, XCircle, Copy, Check, LogOut } from 'lucide-react';
-import { api, ApiKey, AnalyticsData, LogsData, RiskCheckLog, ToolCallLog } from './api';
+import { api } from './api';
+import type { ApiKey, AnalyticsData, LogsData, RiskCheckLog, ToolCallLog } from './api';
 
 type Tab = 'dashboard' | 'logs' | 'keys';
 
