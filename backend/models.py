@@ -7,6 +7,7 @@ class RiskCheckRequest(BaseModel):
     tool_description: Optional[str] = Field(None, example="Deletes a user account")
     arguments: Any = Field(default_factory=dict)
     context: Dict[str, Any] = Field(default_factory=dict)
+    risk_threshold: Optional[float] = Field(None, example=0.70)
 
 class RiskCheckResponse(BaseModel):
     decision: str = Field(..., example="preview_and_confirmation")

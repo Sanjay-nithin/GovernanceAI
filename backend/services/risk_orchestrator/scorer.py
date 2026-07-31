@@ -53,15 +53,23 @@ def scorer_node(state: RiskState) -> Dict[str, Any]:
     score = round(score, 2)
     
     # 3. Determine decision based on threshold
-    if score >= 0.80:
+    # Dynamic thresholds calculated from user-defined high risk threshold
+    threshold = state.get("risk_threshold")
+    if threshold is None:
+        threshold = 0.80
+        
+    high_threshold = threshold
+    medium_threshold = round(high_threshold * 0.5, 2)
+        
+    if score >= high_threshold:
         decision = "needs_full_review"
         risk_category = "high_risk"
-    elif score >= 0.40:
+    elif score >= medium_threshold:
         decision = "preview_and_confirmation"
         risk_category = "medium_risk"
     else:
         decision = "allow"
-        risk_category = "safe" if score <= 0.20 else "low_risk"
+        risk_category = "safe" if score <= round(medium_threshold * 0.5, 2) else "low_risk"
         
     # 4. Synthesize Reason
     reason = (

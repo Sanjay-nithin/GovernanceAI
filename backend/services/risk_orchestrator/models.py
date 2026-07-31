@@ -1,4 +1,4 @@
-from typing import Dict, Any, List, TypedDict
+from typing import Dict, Any, List, TypedDict, Optional
 from pydantic import BaseModel, Field
 
 # 1. Specialized Agent JSON response schemas
@@ -36,6 +36,7 @@ class RiskState(TypedDict, total=False):
     context: Dict[str, Any]
     agent_name: str
     session_id: str
+    risk_threshold: Optional[float]
     
     # Node Outputs
     asset_analysis: Dict[str, Any]

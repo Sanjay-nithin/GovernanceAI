@@ -62,7 +62,8 @@ async def post_risk_check(req: RiskCheckRequest):
         arguments=req.arguments,
         context=req.context,
         agent_name=req.context.get("agent_name", "unknown"),
-        session_id=req.context.get("session_id", "unknown")
+        session_id=req.context.get("session_id", "unknown"),
+        risk_threshold=req.risk_threshold
     )
     
     # Enqueue to ClickHouse background writer

@@ -95,18 +95,9 @@ def init_clickhouse():
             ) ENGINE = MergeTree()
             ORDER BY api_key
             """)
-        
-        # Insert a default mock key if the table is completely empty
-        with client_lock:
-            count_res = client.query("SELECT count(*) FROM api_keys")
-            if count_res.result_rows[0][0] == 0:
-                logger.info("api_keys table is empty. Seeding default 'mock_key' for testing.")
-                client.insert("api_keys", [("mock_key", "Developer", datetime.now(timezone.utc))], column_names=["api_key", "owner", "created_at"])
-            
     except Exception as e:
         logger.critical(f"ClickHouse initialization failed: {e}. Server shutting down.")
         sys.exit(1)
-
 def verify_health() -> bool:
     """Verifies that the ClickHouse client is alive and responsive."""
     if client is None:

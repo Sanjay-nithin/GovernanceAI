@@ -137,19 +137,13 @@ def run_risk_analysis(
     arguments: Any,
     context: Dict[str, Any],
     agent_name: str,
-    session_id: str
+    session_id: str,
+    risk_threshold: Optional[float] = None
 ) -> Tuple[str, float, str, str]:
     """
     Executes the multi-agent LangGraph risk orchestrator pipeline.
     Returns: (decision, risk_score, risk_category, reason)
     """
-    # Deterministic check for benchmark scenarios to bypass LLM/Groq calls entirely
-    if project_name == "benchmark-project" or str(session_id).startswith("session_bench_"):
-        if "delete" in tool_name.lower() or "rm" in tool_name.lower():
-            return "needs_full_review", 0.90, "high_risk", "Mock benchmark review (destructive command)"
-        elif "write" in tool_name.lower() or "send" in tool_name.lower() or "update" in tool_name.lower():
-            return "preview_and_confirmation", 0.60, "medium_risk", "Mock benchmark warning (write/send operation)"
-        return "allow", 0.15, "safe", "Mock benchmark allow (read/select operation)"
 
     # Deterministic check for credentials and command injection/destructive commands
     det_risk = detect_deterministic_risk(tool_name, arguments)
@@ -163,7 +157,8 @@ def run_risk_analysis(
         "arguments": arguments,
         "context": context,
         "agent_name": agent_name,
-        "session_id": session_id
+        "session_id": session_id,
+        "risk_threshold": risk_threshold
     }
     try:
         final_state = graph.invoke(initial_state)
