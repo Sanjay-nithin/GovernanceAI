@@ -61,8 +61,8 @@ async def health_check():
         "message": "All configurations are satisfied and database is active."
     }
 
-
-
+from mangum import Mangum
+handler = Mangum(app)
 
 def main():
     port = 8000
