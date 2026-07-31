@@ -11,6 +11,18 @@ router = APIRouter(prefix="/api/v1", tags=["governance"])
 SERVER_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LOG_FILE_PATH = os.path.join(SERVER_DIR, "audit_logs.txt")
 
+def normalize_risk_category(category: str) -> str:
+    if not category:
+        return "safe"
+    cat = str(category).lower().strip()
+    if "high" in cat:
+        return "high"
+    if "medium" in cat:
+        return "medium"
+    if "low" in cat:
+        return "low"
+    return "safe"
+
 def write_legacy_audit_log(entry_type: str, project: str, payload: dict):
     """Writes to legacy audit_logs.txt for backwards-compatible test assertions."""
     timestamp = datetime.now(timezone.utc).isoformat()
@@ -52,8 +64,8 @@ def write_legacy_audit_log(entry_type: str, project: str, payload: dict):
     except Exception:
         pass
 
-@router.post("/risk-checks", response_model=RiskCheckResponse, dependencies=[Depends(verify_api_key)])
-async def post_risk_check(req: RiskCheckRequest):
+@router.post("/risk-checks", response_model=RiskCheckResponse)
+async def post_risk_check(req: RiskCheckRequest, auth_info: dict = Depends(verify_api_key)):
     # Evaluate safety policy using the LangGraph orchestrator
     decision, risk_score, risk_category, reason = run_risk_analysis(
         project_name=req.project_name,
@@ -77,9 +89,11 @@ async def post_risk_check(req: RiskCheckRequest):
         "session_id": req.context.get("session_id", "unknown"),
         "agent_name": req.context.get("agent_name", "unknown"),
         "risk_score": risk_score,
-        "risk_category": risk_category,
+        "risk_category": normalize_risk_category(risk_category),
         "decision": decision,
-        "reason": reason
+        "reason": reason,
+        "user_id": auth_info["user_id"],
+        "api_key_id": auth_info["api_key_id"]
     }
     await risk_check_queue.put(db_item)
     
@@ -100,8 +114,8 @@ async def post_risk_check(req: RiskCheckRequest):
         reason=reason
     )
 
-@router.post("/tool-calls", dependencies=[Depends(verify_api_key)])
-async def post_tool_calls(req: ToolCallRequest):
+@router.post("/tool-calls")
+async def post_tool_calls(req: ToolCallRequest, auth_info: dict = Depends(verify_api_key)):
     for call in req.tool_calls:
         # Enqueue to ClickHouse background writer
         db_item = {
@@ -118,8 +132,10 @@ async def post_tool_calls(req: ToolCallRequest):
             "session_id": call.context.get("session_id", "unknown"),
             "agent_name": call.context.get("agent_name", "unknown"),
             "risk_score": call.risk_score,
-            "risk_category": call.risk_category,
-            "governance_decision": call.governance_decision
+            "risk_category": normalize_risk_category(call.risk_category),
+            "governance_decision": call.governance_decision,
+            "user_id": auth_info["user_id"],
+            "api_key_id": auth_info["api_key_id"]
         }
         await tool_call_queue.put(db_item)
         

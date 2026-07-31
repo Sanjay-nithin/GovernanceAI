@@ -11,11 +11,13 @@ logger = logging.getLogger("governance_server")
 
 # Import services & routers
 from services.clickhouse import init_clickhouse, start_background_workers, stop_background_workers, verify_health
-from routers import governance, analytics
+from services.db import init_db
+from routers import governance, analytics, auth
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     # Enforces database connectivity. If it fails, it calls sys.exit(1) and halts the server
+    init_db()
     init_clickhouse()
     start_background_workers()
     logger.info("Governance Server successfully initialized.")
@@ -37,6 +39,7 @@ app.add_middleware(
 # Register routers
 app.include_router(governance.router)
 app.include_router(analytics.router)
+app.include_router(auth.router)
 
 # Healthcheck endpoint (implemented directly in server.py as requested)
 @app.get("/health", tags=["health"])
@@ -57,6 +60,9 @@ async def health_check():
         "database": "connected",
         "message": "All configurations are satisfied and database is active."
     }
+
+
+
 
 def main():
     port = 8000

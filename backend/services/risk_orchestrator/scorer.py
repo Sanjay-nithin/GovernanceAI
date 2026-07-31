@@ -63,17 +63,17 @@ def scorer_node(state: RiskState) -> Dict[str, Any]:
         
     if score >= high_threshold:
         decision = "needs_full_review"
-        risk_category = "high_risk"
+        risk_category = "high"
     elif score >= medium_threshold:
         decision = "preview_and_confirmation"
-        risk_category = "medium_risk"
+        risk_category = "medium"
     else:
         decision = "allow"
-        risk_category = "safe" if score <= round(medium_threshold * 0.5, 2) else "low_risk"
+        risk_category = "safe" if score <= round(medium_threshold * 0.5, 2) else "low"
         
     # 4. Synthesize Reason
     reason = (
-        f"Calculated risk score {score} ({risk_category.replace('_', ' ').title()}). "
+        f"Calculated risk score {score} ({risk_category.title()}). "
         f"Targeted asset '{asset.get('asset_name', 'unknown')}' is classified as {sens} sensitivity. "
         f"Operation is a {impact.get('action_type', 'unknown')} with {imp} impact. "
         f"Blast radius is {scope}. LLM analysis: {asset.get('reasoning', '')} {impact.get('reasoning', '')}"

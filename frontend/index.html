@@ -1,16 +1,319 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Governance Security Dashboard</title>
+    <!-- Ubuntu Font -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-    <title>Governance AI Console</title>
-  </head>
-  <body>
-    <div id="root"></div>
-    <script type="module" src="/src/main.tsx"></script>
-  </body>
+    <link href="https://fonts.googleapis.com/css2?family=Ubuntu:ital,wght@0,300;0,400;0,500;0,700;1,300;1,400;1,500;1,700&display=swap" rel="stylesheet">
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <!-- Toast Notification Container -->
+    <div id="toast-container" class="toast-container"></div>
+
+    <!-- Auth Container -->
+    <div id="auth-container" class="auth-container">
+        <div class="auth-card">
+            <div class="auth-header">
+                <div class="logo">
+                    <span class="orange-accent"><i class="fa-solid fa-shield-halved"></i> GOVERNANCE</span><span>.AI</span>
+                </div>
+                <p id="auth-subtitle">Enterprise Security & Telemetry Suite</p>
+            </div>
+            
+            <!-- Login Form -->
+            <form id="login-form" class="auth-form">
+                <h2>Welcome Back</h2>
+                <p class="form-desc">Sign in to manage API keys and monitor your agent execution logs.</p>
+                <div class="form-group">
+                    <label for="login-email">Email Address</label>
+                    <div class="input-icon">
+                        <i class="fa-regular fa-envelope"></i>
+                        <input type="email" id="login-email" required placeholder="name@company.com">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label for="login-password">Password</label>
+                    <div class="input-icon">
+                        <i class="fa-solid fa-lock"></i>
+                        <input type="password" id="login-password" required placeholder="••••••••">
+                    </div>
+                </div>
+                <button type="submit" class="btn btn-primary btn-block">Sign In</button>
+                <p class="auth-toggle">Don't have an account? <a href="#" id="show-register">Register here</a></p>
+            </form>
+
+            <!-- Register Form -->
+            <form id="register-form" class="auth-form hidden">
+                <h2>Create Account</h2>
+                <p class="form-desc">Set up your credentials to deploy the AI Governance gateway.</p>
+                <div class="form-group">
+                    <label for="register-email">Email Address</label>
+                    <div class="input-icon">
+                        <i class="fa-regular fa-envelope"></i>
+                        <input type="email" id="register-email" required placeholder="name@company.com">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label for="register-password">Password</label>
+                    <div class="input-icon">
+                        <i class="fa-solid fa-lock"></i>
+                        <input type="password" id="register-password" required placeholder="•••••••• (Min 6 chars)">
+                    </div>
+                </div>
+                <button type="submit" class="btn btn-primary btn-block">Create Admin Account</button>
+                <p class="auth-toggle">Already have an account? <a href="#" id="show-login">Sign in here</a></p>
+            </form>
+        </div>
+    </div>
+
+    <!-- Main Dashboard Container -->
+    <div id="dashboard-container" class="dashboard-container hidden">
+        <!-- Sidebar -->
+        <aside class="sidebar">
+            <div class="sidebar-header">
+                <span class="logo"><i class="fa-solid fa-shield-halved"></i> GOV<span class="orange-accent">.AI</span></span>
+            </div>
+            <nav class="sidebar-nav">
+                <a href="#" class="nav-item active" data-tab="overview"><i class="fa-solid fa-chart-line"></i> Overview</a>
+                <a href="#" class="nav-item" data-tab="logs"><i class="fa-solid fa-list-check"></i> Logs Explorer</a>
+                <a href="#" class="nav-item" data-tab="keys"><i class="fa-solid fa-key"></i> API Keys</a>
+                <a href="#" class="nav-item" data-tab="docs"><i class="fa-solid fa-book"></i> Documentation</a>
+            </nav>
+            <div class="sidebar-footer">
+                <div class="user-info">
+                    <i class="fa-regular fa-circle-user"></i>
+                    <span id="user-email-display">admin@gov.ai</span>
+                </div>
+                <button id="logout-btn" class="btn btn-outline btn-block"><i class="fa-solid fa-arrow-right-from-bracket"></i> Sign Out</button>
+            </div>
+        </aside>
+
+        <!-- Main Content Area -->
+        <main class="main-content">
+            <!-- Header -->
+            <header class="content-header">
+                <div class="title-section">
+                    <h1 id="page-title">Security Overview</h1>
+                    <p id="page-subtitle" class="text-muted">Real-time AI Agent tool interceptor & risk metrics</p>
+                </div>
+                <div class="header-actions">
+                    <div class="project-selector-wrapper">
+                        <i class="fa-solid fa-folder-open"></i>
+                        <select id="project-filter-select">
+                            <option value="">All Projects</option>
+                        </select>
+                    </div>
+                    <button id="refresh-dashboard-btn" class="btn btn-secondary"><i class="fa-solid fa-arrows-rotate"></i> Refresh</button>
+                </div>
+            </header>
+
+            <!-- TAB: Overview -->
+            <section id="tab-overview" class="tab-pane active">
+                <!-- Metrics Grid -->
+                <div class="metrics-grid">
+                    <div class="metric-card">
+                        <div class="metric-icon blue"><i class="fa-solid fa-bolt"></i></div>
+                        <div class="metric-details">
+                            <h3>Total Tool Calls</h3>
+                            <p id="metric-tool-calls">0</p>
+                        </div>
+                    </div>
+                    <div class="metric-card">
+                        <div class="metric-icon purple"><i class="fa-solid fa-eye"></i></div>
+                        <div class="metric-details">
+                            <h3>Total Risk Checks</h3>
+                            <p id="metric-risk-checks">0</p>
+                        </div>
+                    </div>
+                    <div class="metric-card">
+                        <div class="metric-icon red"><i class="fa-solid fa-ban"></i></div>
+                        <div class="metric-details">
+                            <h3>Blocked Rate</h3>
+                            <p id="metric-blocked-rate">0.00%</p>
+                        </div>
+                    </div>
+                    <div class="metric-card">
+                        <div class="metric-icon orange"><i class="fa-solid fa-stopwatch"></i></div>
+                        <div class="metric-details">
+                            <h3>Avg Latency</h3>
+                            <p id="metric-avg-latency">0 ms</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Charts Row -->
+                <div class="charts-row">
+                    <div class="chart-card">
+                        <div class="chart-header">
+                            <h2><i class="fa-solid fa-chart-bar"></i> Top Tool Usage</h2>
+                        </div>
+                        <div class="chart-body" id="top-tools-chart">
+                            <!-- Populated dynamically via JS -->
+                        </div>
+                    </div>
+                    <div class="chart-card">
+                        <div class="chart-header">
+                            <h2><i class="fa-solid fa-triangle-exclamation"></i> Risk Classification</h2>
+                        </div>
+                        <div class="chart-body" id="risk-category-chart">
+                            <!-- Populated dynamically via JS -->
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Recent Activities -->
+                <div class="dashboard-table-card">
+                    <div class="table-header">
+                        <h2><i class="fa-solid fa-clock-rotate-left"></i> Recent Telemetry logs</h2>
+                        <a href="#" class="view-all-link" id="view-all-logs-link">View all logs →</a>
+                    </div>
+                    <div class="table-responsive">
+                        <table class="datagrid" id="recent-logs-table">
+                            <thead>
+                                <tr>
+                                    <th>Timestamp</th>
+                                    <th>Project</th>
+                                    <th>Agent</th>
+                                    <th>Tool</th>
+                                    <th>Risk Category</th>
+                                    <th>Risk Score</th>
+                                    <th>Decision</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <!-- Loaded dynamically -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- TAB: Logs Explorer -->
+            <section id="tab-logs" class="tab-pane hidden">
+                <div class="filter-bar">
+                    <div class="search-input-wrapper">
+                        <i class="fa-solid fa-magnifying-glass"></i>
+                        <input type="text" id="logs-search-input" placeholder="Search by tool name or session ID...">
+                    </div>
+                    <div class="filter-dropdowns">
+                        <select id="logs-category-select">
+                            <option value="">All Risks</option>
+                            <option value="safe">Safe</option>
+                            <option value="low">Low</option>
+                            <option value="medium">Medium</option>
+                            <option value="high">High</option>
+                        </select>
+                        <select id="logs-decision-select">
+                            <option value="">All Decisions</option>
+                            <option value="allow">Allow</option>
+                            <option value="warn">Warn</option>
+                            <option value="block">Block</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="dashboard-table-card">
+                    <div class="table-responsive">
+                        <table class="datagrid" id="explorer-logs-table">
+                            <thead>
+                                <tr>
+                                    <th></th>
+                                    <th>Timestamp</th>
+                                    <th>Project</th>
+                                    <th>Agent</th>
+                                    <th>Tool</th>
+                                    <th>Risk Category</th>
+                                    <th>Risk Score</th>
+                                    <th>Decision</th>
+                                </tr>
+                            </thead>
+                            <tbody id="explorer-logs-tbody">
+                                <!-- Loaded dynamically -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- TAB: API Keys -->
+            <section id="tab-keys" class="tab-pane hidden">
+                <div class="keys-grid">
+                    <!-- Key Creator -->
+                    <div class="keys-card">
+                        <h2><i class="fa-solid fa-plus"></i> Provision New API Key</h2>
+                        <p class="card-desc">Generate hashed credentials to authorize local SDK sessions with the governance server.</p>
+                        <form id="key-generator-form">
+                            <div class="form-group">
+                                <label for="new-key-name">API Key Description</label>
+                                <input type="text" id="new-key-name" required placeholder="e.g. Production LangGraph Interceptor">
+                            </div>
+                            <button type="submit" class="btn btn-primary btn-block"><i class="fa-solid fa-key"></i> Generate Hashed Key</button>
+                        </form>
+
+                        <!-- Key Reveal Box (Only shown when new key generated) -->
+                        <div id="key-reveal-container" class="key-reveal-box hidden">
+                            <div class="reveal-header">
+                                <span><i class="fa-solid fa-circle-exclamation text-warning"></i> Copy this key now. It won't be shown again!</span>
+                            </div>
+                            <div class="reveal-content">
+                                <code id="raw-key-display">gov_xxxx...</code>
+                                <button id="copy-raw-key-btn" class="btn btn-secondary btn-icon" title="Copy to Clipboard"><i class="fa-regular fa-copy"></i></button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Key List -->
+                    <div class="keys-card">
+                        <h2><i class="fa-solid fa-list"></i> Authorized API Keys</h2>
+                        <p class="card-desc">Active hashed credentials tied to your Supabase tenant.</p>
+                        <div class="table-responsive">
+                            <table class="datagrid" id="api-keys-table">
+                                <thead>
+                                    <tr>
+                                        <th>Name</th>
+                                        <th>Preview</th>
+                                        <th>Created At</th>
+                                        <th>Action</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <!-- Loaded dynamically -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- TAB: Documentation -->
+            <section id="tab-docs" class="tab-pane hidden">
+                <div class="dashboard-table-card">
+                    <div class="table-header">
+                        <h2><i class="fa-solid fa-book"></i> Documentation & Integration Guide</h2>
+                    </div>
+                    <div style="padding: 24px; line-height: 1.6;">
+                        <h3 style="margin-bottom: 12px; font-weight: 500; color: var(--text-primary);">How to use the Governance SDK</h3>
+                        <p style="margin-bottom: 20px; color: var(--text-muted);">Integrate your AI agents with Governance.AI by adding the following middleware settings to orchestrate tool permission verification and real-time security checking.</p>
+                        
+                        <h4 style="margin-bottom: 8px; font-weight: 500; color: var(--text-primary);">1. Initialize your environment</h4>
+                        <p style="margin-bottom: 16px; color: var(--text-muted);">Set your generated API key in your agent's environment variables configuration file:</p>
+                        <pre style="background: rgba(0,0,0,0.3); border: 1px solid var(--surface-border); padding: 12px; border-radius: 6px; overflow-x: auto; font-family: monospace; color: #fff; margin-bottom: 24px;">GOVERNANCE_API_KEY=your_generated_api_key_here
+GOVERNANCE_SERVER_URL=http://localhost:8000</pre>
+
+                        <h4 style="margin-bottom: 8px; font-weight: 500; color: var(--text-primary);">2. Instrument tool invocations</h4>
+                        <p style="margin-bottom: 16px; color: var(--text-muted);">Wrap your tool calls or risk check invocations using the governance library endpoints to monitor and enforce automated authorization checks before execution.</p>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <script src="app.js"></script>
+</body>
 </html>

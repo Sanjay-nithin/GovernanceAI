@@ -3,8 +3,10 @@ import json
 import logging
 import sys
 import threading
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 from typing import Dict, Any, List, Optional
+
+IST = timezone(timedelta(hours=5, minutes=30))
 import clickhouse_connect
 from config import (
     CLICKHOUSE_DB_HOST,
@@ -59,9 +61,11 @@ def init_clickhouse():
                 risk_score Float32,
                 risk_category String,
                 decision String,
-                reason String
+                reason String,
+                user_id String,
+                api_key_id Int32
             ) ENGINE = MergeTree()
-            ORDER BY (project_name, timestamp)
+            ORDER BY (user_id, project_name, timestamp)
             """)
             
             # 2. Create tool_calls table
@@ -81,19 +85,11 @@ def init_clickhouse():
                 agent_name String,
                 risk_score Float32,
                 risk_category String,
-                governance_decision String
+                governance_decision String,
+                user_id String,
+                api_key_id Int32
             ) ENGINE = MergeTree()
-            ORDER BY (project_name, timestamp)
-            """)
-            
-            # 3. Create api_keys table
-            client.command("""
-            CREATE TABLE IF NOT EXISTS api_keys (
-                api_key String,
-                owner String,
-                created_at DateTime64(3)
-            ) ENGINE = MergeTree()
-            ORDER BY api_key
+            ORDER BY (user_id, project_name, timestamp)
             """)
     except Exception as e:
         logger.critical(f"ClickHouse initialization failed: {e}. Server shutting down.")
@@ -107,18 +103,6 @@ def verify_health() -> bool:
             res = client.query("SELECT 1")
             return len(res.result_rows) > 0
     except Exception:
-        return False
-
-def is_api_key_valid(api_key: str) -> bool:
-    """Checks if the provided API key exists in the api_keys database table."""
-    if client is None:
-        return False
-    try:
-        with client_lock:
-            res = client.query("SELECT count(*) FROM api_keys WHERE api_key = %(api_key)s", parameters={"api_key": api_key})
-            return res.result_rows[0][0] > 0
-    except Exception as e:
-        logger.error(f"Error validating api key from ClickHouse: {e}")
         return False
 
 # Database insert batching workers
@@ -139,12 +123,15 @@ def _insert_risk_checks(batch: List[Dict[str, Any]]):
                 float(item.get("risk_score", 0.0)),
                 item.get("risk_category", "safe"),
                 item.get("decision", "allow"),
-                item.get("reason", "")
+                item.get("reason", ""),
+                item.get("user_id", ""),
+                int(item.get("api_key_id", 0))
             ))
         with client_lock:
             client.insert("risk_checks", data, column_names=[
                 "timestamp", "project_name", "tool_name", "tool_description", "arguments",
-                "caller", "session_id", "agent_name", "risk_score", "risk_category", "decision", "reason"
+                "caller", "session_id", "agent_name", "risk_score", "risk_category", "decision", "reason",
+                "user_id", "api_key_id"
             ])
     except Exception as e:
         logger.error(f"Failed to batch insert risk checks: {e}")
@@ -169,13 +156,15 @@ def _insert_tool_calls(batch: List[Dict[str, Any]]):
                 item.get("agent_name", "unknown"),
                 float(item.get("risk_score", 0.0)),
                 item.get("risk_category", "safe"),
-                item.get("governance_decision", "allow")
+                item.get("governance_decision", "allow"),
+                item.get("user_id", ""),
+                int(item.get("api_key_id", 0))
             ))
         with client_lock:
             client.insert("tool_calls", data, column_names=[
                 "timestamp", "project_name", "tool_name", "tool_description", "arguments",
                 "output", "error", "status", "duration_ms", "caller", "session_id", "agent_name",
-                "risk_score", "risk_category", "governance_decision"
+                "risk_score", "risk_category", "governance_decision", "user_id", "api_key_id"
             ])
     except Exception as e:
         logger.error(f"Failed to batch insert tool calls: {e}")
@@ -246,7 +235,7 @@ def stop_background_workers():
     logger.info("Database background logging consumers stopped.")
 
 # Analytics & Log fetching service methods
-def fetch_logs(project_name: Optional[str] = None, session_id: Optional[str] = None, limit: int = 100) -> Dict[str, Any]:
+def fetch_logs(project_name: Optional[str] = None, session_id: Optional[str] = None, limit: int = 100, user_id: Optional[str] = None) -> Dict[str, Any]:
     try:
         where_clauses = []
         params = {}
@@ -256,6 +245,9 @@ def fetch_logs(project_name: Optional[str] = None, session_id: Optional[str] = N
         if session_id:
             where_clauses.append("session_id = %(session_id)s")
             params["session_id"] = session_id
+        if user_id is not None:
+            where_clauses.append("user_id = %(user_id)s")
+            params["user_id"] = user_id
             
         where_sql = f"WHERE {' AND '.join(where_clauses)}" if where_clauses else ""
         
@@ -268,8 +260,11 @@ def fetch_logs(project_name: Optional[str] = None, session_id: Optional[str] = N
         
         risk_checks = []
         for row in rc_res.result_rows:
+            ts = row[0]
+            if ts.tzinfo is None:
+                ts = ts.replace(tzinfo=timezone.utc)
             risk_checks.append({
-                "timestamp": row[0].isoformat(),
+                "timestamp": ts.astimezone(IST).isoformat(),
                 "project_name": row[1],
                 "tool_name": row[2],
                 "arguments": json.loads(row[3]) if row[3] else {},
@@ -284,8 +279,11 @@ def fetch_logs(project_name: Optional[str] = None, session_id: Optional[str] = N
             
         tool_calls = []
         for row in tc_res.result_rows:
+            ts = row[0]
+            if ts.tzinfo is None:
+                ts = ts.replace(tzinfo=timezone.utc)
             tool_calls.append({
-                "timestamp": row[0].isoformat(),
+                "timestamp": ts.astimezone(IST).isoformat(),
                 "project_name": row[1],
                 "tool_name": row[2],
                 "arguments": json.loads(row[3]) if row[3] else {},
@@ -309,42 +307,64 @@ def fetch_logs(project_name: Optional[str] = None, session_id: Optional[str] = N
         logger.error(f"Error fetching logs from ClickHouse: {e}")
         return {"risk_checks": [], "tool_calls": []}
 
-def fetch_analytics(project_name: Optional[str] = None) -> Dict[str, Any]:
+def fetch_analytics(project_name: Optional[str] = None, user_id: Optional[str] = None) -> Dict[str, Any]:
     try:
-        where_clause = "WHERE project_name = %(project_name)s" if project_name else ""
-        params = {"project_name": project_name} if project_name else {}
+        where_clauses = []
+        params = {}
+        if project_name:
+            where_clauses.append("project_name = %(project_name)s")
+            params["project_name"] = project_name
+        if user_id is not None:
+            where_clauses.append("user_id = %(user_id)s")
+            params["user_id"] = user_id
+
+        where_clause = f"WHERE {' AND '.join(where_clauses)}" if where_clauses else ""
         
         with client_lock:
-            # 1. Total counts
-            rc_count = client.query(f"SELECT count(*) FROM risk_checks {where_clause}", parameters=params).result_rows[0][0]
-            tc_count = client.query(f"SELECT count(*) FROM tool_calls {where_clause}", parameters=params).result_rows[0][0]
-            
-            # 2. Blocked Rate
-            blocked_where = f"WHERE status = 'blocked'" if not project_name else "WHERE project_name = %(project_name)s AND status = 'blocked'"
-            tc_blocked = client.query(f"SELECT count(*) FROM tool_calls {blocked_where}", parameters=params).result_rows[0][0]
-            blocked_rate = (tc_blocked / tc_count * 100) if tc_count > 0 else 0.0
-            
-            # 3. Latency Metrics
-            success_where = f"WHERE status = 'success'" if not project_name else "WHERE project_name = %(project_name)s AND status = 'success'"
-            avg_latency_res = client.query(f"SELECT avg(duration_ms) FROM tool_calls {success_where}", parameters=params).result_rows[0][0]
-            avg_latency = avg_latency_res or 0.0
-            
-            # 4. Risk Category counts
-            risk_dist_res = client.query(f"SELECT risk_category, count(*) FROM risk_checks {where_clause} GROUP BY risk_category", parameters=params)
-            risk_distribution = {row[0]: row[1] for row in risk_dist_res.result_rows}
-            
-            # 5. Top Tools
-            top_tools_res = client.query(f"SELECT tool_name, count(*) as count FROM tool_calls {where_clause} GROUP BY tool_name ORDER BY count DESC LIMIT 5", parameters=params)
-            top_tools = [{row[0]: row[1]} for row in top_tools_res.result_rows]
-            
-            # 6. Active Projects
-            projects_res = client.query("SELECT DISTINCT project_name FROM tool_calls")
-            projects = [row[0] for row in projects_res.result_rows]
+            # Query 1: Combined metrics from tool_calls
+            tc_query = f"""
+            SELECT 
+                count(*), 
+                countIf(status = 'blocked'), 
+                avgIf(duration_ms, status = 'success'),
+                groupUniqArray(project_name)
+            FROM tool_calls 
+            {where_clause}
+            """
+            tc_res = client.query(tc_query, parameters=params).result_rows[0]
+            total_tool_calls = tc_res[0]
+            tc_blocked = tc_res[1]
+            avg_latency = tc_res[2] or 0.0
+            projects = tc_res[3] or []
+            blocked_rate = (tc_blocked / total_tool_calls * 100) if total_tool_calls > 0 else 0.0
+
+            # Query 2: Risk distribution and total count from risk_checks
+            rc_query = f"""
+            SELECT risk_category, count(*) 
+            FROM risk_checks 
+            {where_clause} 
+            GROUP BY risk_category
+            """
+            rc_rows = client.query(rc_query, parameters=params).result_rows
+            risk_distribution = {row[0]: row[1] for row in rc_rows}
+            total_risk_checks = sum(risk_distribution.values())
+
+            # Query 3: Top Tools from tool_calls
+            top_tools_query = f"""
+            SELECT tool_name, count(*) as count 
+            FROM tool_calls 
+            {where_clause} 
+            GROUP BY tool_name 
+            ORDER BY count DESC 
+            LIMIT 5
+            """
+            top_tools_rows = client.query(top_tools_query, parameters=params).result_rows
+            top_tools = [{row[0]: row[1]} for row in top_tools_rows]
         
         return {
             "metrics": {
-                "total_risk_checks": rc_count,
-                "total_tool_calls": tc_count,
+                "total_risk_checks": total_risk_checks,
+                "total_tool_calls": total_tool_calls,
                 "blocked_rate": round(blocked_rate, 2),
                 "avg_latency_ms": round(avg_latency, 2)
             },

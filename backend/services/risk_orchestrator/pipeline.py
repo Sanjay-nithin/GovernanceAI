@@ -123,7 +123,7 @@ def detect_deterministic_risk(tool_name: str, arguments: Any) -> Optional[Tuple[
         return (
             "preview_and_confirmation",
             0.60,
-            "medium_risk",
+            "medium",
             f"Deterministic Guardrail: Potential credential leak detected in tool arguments ({leak_type})."
         )
         
@@ -172,5 +172,5 @@ def run_risk_analysis(
         logger.error(f"LangGraph risk orchestrator execution failed: {e}")
         # Fallback to a safe base policy if model invocation fails
         if "delete" in tool_name.lower():
-            return "preview_and_confirmation", 0.80, "high_risk", f"Fallback due to analysis failure: {str(e)}"
-        return "allow", 0.30, "low_risk", f"Fallback due to analysis failure: {str(e)}"
+            return "preview_and_confirmation", 0.80, "high", f"Fallback due to analysis failure: {str(e)}"
+        return "allow", 0.30, "low", f"Fallback due to analysis failure: {str(e)}"
