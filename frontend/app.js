@@ -77,7 +77,9 @@ function showToast(message, type = "info") {
 
 // Request Helper
 async function apiRequest(endpoint, options = {}) {
-    const url = endpoint.startsWith("/") ? endpoint : `/${endpoint}`;
+    const apiBaseUrl = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
+    const cleanEndpoint = endpoint.startsWith("/") ? endpoint : `/${endpoint}`;
+    const url = `${apiBaseUrl}${cleanEndpoint}`;
     
     // Setup headers
     const headers = {

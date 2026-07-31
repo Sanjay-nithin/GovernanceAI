@@ -1,4 +1,5 @@
-const BASE = '/api/v1';
+const apiBaseUrl = import.meta.env.VITE_API_URL || '';
+const BASE = `${apiBaseUrl.replace(/\/$/, '')}/api/v1`;
 
 export interface ApiKey {
   id: number;
