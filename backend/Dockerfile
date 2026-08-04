@@ -1,10 +1,10 @@
-FROM public.ecr.aws/lambda/python:3.12
+FROM python:3.12
 
 COPY requirements.txt .
-RUN pip install -r requirements.txt --target "${LAMBDA_TASK_ROOT}"
+RUN pip install -r requirements.txt
 
-COPY . ${LAMBDA_TASK_ROOT}
+COPY . .
 
-CMD ["app.handler"]
+CMD ["uvicorn", "app:app", "--host", "0.0.0.0", "--port", "8000"]
 
 
